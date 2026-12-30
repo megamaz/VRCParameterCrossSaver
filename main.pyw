@@ -631,7 +631,7 @@ async def main(args: Arguments):
             (running                  << 1) |
             (pygame_thread.is_alive() << 0)
         )
-        log.info(f"Program finished with exit code '{hex(exit_code).upper().replace("X", "x")}'")
+        log.info(f"Program finished with exit code {hex(exit_code)[2:]}")
 
         vr.acknowledgeQuit_Exiting()
         openvr.shutdown()
