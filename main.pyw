@@ -1,7 +1,8 @@
-#! ./venv/Scripts/pythonw.exe
+#! ./venv/Scripts/python.exe
 
 import urllib.request
 import threading
+import argparse
 import asyncio
 import pygame
 import openvr
@@ -97,6 +98,9 @@ VR_MANIFEST = {
         }
     ]
 }
+
+class Arguments: # class for arguments. purely for editor.
+    coord: bool
 
 log = setup_logging()
 vr = openvr.init(openvr.VRApplication_Utility)
@@ -364,7 +368,7 @@ def param_sort_key(name):
         group = 1 # everything else in the middle
     return (group, name.lower())
 
-def pygame_loop(stop_event:threading.Event):
+def pygame_loop(stop_event:threading.Event, coord=False):
     global running
     global live_tracked_params
     global whitelist
@@ -373,12 +377,22 @@ def pygame_loop(stop_event:threading.Event):
 
     pygame.init()
     pygame.display.set_caption("Parameter Cross-Saver")
+    pygame.key.set_repeat(400, 40)
 
     screen = pygame.display.set_mode((730, 600), pygame.RESIZABLE | pygame.HWSURFACE | pygame.DOUBLEBUF)
     font = pygame.font.SysFont(None, FONT_SIZE)
     font_italics = pygame.font.SysFont(None, FONT_SIZE, italic=True)
     bigger_font = pygame.font.SysFont(None, 50)
     bigger_font_italics = pygame.font.SysFont(None, 50, italic=True)
+    debug_font = pygame.font.SysFont("Cascadia Code Light", FONT_SIZE)
+    search_font = pygame.font.SysFont(None, 25)
+    search_font_italic = pygame.font.SysFont(None, 25, italic=True)
+
+    search_box = pygame.Rect(10, 45, 590, 20)
+    search_active = False
+    search_text = ""
+    blank_search = search_font_italic.render("Click to search params", True, (100, 100, 100))
+
     clock = pygame.time.Clock()
     padding = (5, 5)
     offset = 50
@@ -394,8 +408,12 @@ def pygame_loop(stop_event:threading.Event):
                 offset += event.y * 30
 
             if event.type == pygame.MOUSEBUTTONDOWN:
+                search_active = search_box.collidepoint(event.pos)
                 initial_click_pos = event.pos
-                if event.button == 1:
+                if search_active:
+                    pass
+
+                elif event.button == 1:
                     if event.pos[1] <= 55: # whitelist click
                         if event.pos[0] >= 645 and tracker.current_avatar_id is not None:
                             log.debug("Received whitelist click.")
@@ -424,18 +442,27 @@ def pygame_loop(stop_event:threading.Event):
                                         set_param(param_name, not param_content['value'])
 
             if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_r: # keybind for resetting min/max on params
+                if event.key == pygame.K_r and not search_active: # keybind for resetting min/max on params
                     for k, v in live_tracked_params.items():
                         live_tracked_params[k]['min'] = 0
                         live_tracked_params[k]['max'] = 1
                         if tracker.confirmed_values.get(k):
                             tracker.confirmed_values[k]['min'] = 0
                             tracker.confirmed_values[k]['max'] = 1
+                if event.key == pygame.K_BACKSPACE and search_active:
+                    search_text = search_text[:-1]
+
+                if event.key == pygame.K_ESCAPE and search_active:
+                    search_active = False
+                    search_text = ""
 
             if event.type == pygame.VIDEORESIZE:
                 screen = pygame.display.set_mode((730, max(event.h, 300)), pygame.RESIZABLE | pygame.HWSURFACE | pygame.DOUBLEBUF)
 
-        if pygame.mouse.get_pressed()[0]:
+            if event.type == pygame.TEXTINPUT and search_active:
+                search_text += event.text
+
+        if pygame.mouse.get_pressed()[0] and not search_active:
             pos = pygame.mouse.get_pos()
             if initial_click_pos[0] <= 700 and pos[1] > 55:
                 # compute the value to set it to based on the mouse's X position
@@ -461,6 +488,10 @@ def pygame_loop(stop_event:threading.Event):
             if padded_y_pos < 0 or padded_y_pos > pygame.display.get_window_size()[1]:
                 index += 1
                 continue
+
+            if search_active: # filter out to search
+                if search_text.lower() not in param.lower():
+                    continue
 
             color = (0, 130, 0)
             if param in UNSAVEABLE:
@@ -510,6 +541,18 @@ def pygame_loop(stop_event:threading.Event):
         screen.blit(whitelist_label, (10, 10))
         # screen.blit(checkboxes_label, (653, 55))
 
+        # search box
+        pygame.draw.rect(screen, (255, 255, 255), search_box, 0)
+        if not search_active:
+            screen.blit(blank_search, search_box)
+        else:
+            search_content = search_font.render(f"|{search_text}", True, (0, 0, 0))
+            screen.blit(search_content, search_box)
+
+        if coord:
+            mouse_coord = debug_font.render(f"{pygame.mouse.get_pos()}", True, (255, 0, 0), (0, 0, 0))
+            screen.blit(mouse_coord, (0, 0))
+
         pygame.display.flip()
         clock.tick(60)
 
@@ -520,15 +563,14 @@ def steamvr_quitting() -> bool:
             return True
     return False       
 
-async def main():
+async def main(args: Arguments):
     global running
-
 
     stop_signal = threading.Event()
     pygame_thread = threading.Thread(
         target=pygame_loop,
         daemon=True,
-        args=(stop_signal,)
+        args=(stop_signal, args.coord)
     )
     vr_quitting = False
 
@@ -600,4 +642,9 @@ async def main():
 
 if __name__ == "__main__":
     tracker = ParamTracker(live_tracked_params)
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(
+        prog="VRCParamCrossSaver"
+    )
+    parser.add_argument("-c", "--coord", action="store_true")
+    args = parser.parse_args()
+    asyncio.run(main(args))
