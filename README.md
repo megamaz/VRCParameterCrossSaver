@@ -7,7 +7,18 @@ This is a simple tool created for people who have a main avi, and who have their
 ## Usage
 1. Run the `setup.bat`. This will download necessary dependencies for the project to function.
 2. Once that's done, double-click the `main.pyw`.
-3. I hope the UI is intuitive enough that I don't have to explain it.
+
+### Whitelisting an Avatar
+Avatars will only have the values saved and applied if it is whitelisted. You can whitelist an avatar by checking the big checkbox in the top right, next to the avatar name.
+
+### Saving a parameter
+You can save a parameter by clicking the smaller checkbox to the right of the parameter name.
+
+### Setting parameter value
+By clicking the box around the parameter name, you can set the parameter value. This can sometimes break the min/max range of the value. You can hit `R` to reset the min/max.
+
+### Searching
+Click on the search box and start typing to filter out parameters by name (not case sensitive). Hit escape to stop searching. 
 
 ## Note on VRCFury Parameters
 You'll notice that VRCFury (VRCF) parameters are highlighted in yellow. That's because those are auto-generated, and are bound to give you issues.
