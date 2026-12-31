@@ -566,8 +566,11 @@ def pygame_loop(stop_event:threading.Event, debug:list=None):
             full_string = ""
             for x in debug:
                 full_string += f"{x}:\n - local={locals().get(x, "??")}\n - global: {globals().get(x, "??")}"
-            debug_info = debug_font.render(full_string, True, (255, 0, 0), (0, 0, 0))
-            screen.blit(debug_info, (0, 0))
+            debug_offset = 0
+            for line in full_string.split("\n"):
+                debug_info = debug_font.render(line, True, (255, 0, 0), (0, 0, 0))
+                screen.blit(debug_info, (0, debug_offset))
+                debug_offset += FONT_SIZE/1.5
 
         pygame.display.flip()
         clock.tick(60)
