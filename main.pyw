@@ -368,7 +368,7 @@ def param_sort_key(name):
         group = 1 # everything else in the middle
     return (group, name.lower())
 
-def pygame_loop(stop_event:threading.Event, coord=False):
+def pygame_loop(stop_event:threading.Event, debug:list=None):
     global running
     global live_tracked_params
     global whitelist
@@ -406,11 +406,15 @@ def pygame_loop(stop_event:threading.Event, coord=False):
                 break
             if event.type == pygame.MOUSEWHEEL:
                 offset += event.y * 30
+                if offset > 50:
+                    offset = 50
+                
 
             if event.type == pygame.MOUSEBUTTONDOWN:
-                search_active = search_box.collidepoint(event.pos)
+                new_active = search_box.collidepoint(event.pos)
                 initial_click_pos = event.pos
-                if search_active:
+                if new_active:
+                    search_active = True
                     pass
 
                 elif event.button == 1:
@@ -426,9 +430,13 @@ def pygame_loop(stop_event:threading.Event, coord=False):
                                 update_all_params(tracker.confirmed_values)
 
                     else: # param click
-                        # discover the param at that Y value
+                        # discover the param at that Y value (apply filters first)
                         param_index = int((event.pos[1] - offset) / (FONT_SIZE + padding[1])) - 1
-                        params = list(live_tracked_params.keys())
+                        if search_active:
+                            filtered_params = {k: v for k, v in live_tracked_params.items() if search_text.lower() in k.lower()}
+                            params = list(filtered_params.keys())
+                        else:
+                            params = list(live_tracked_params.keys())
                         if param_index < len(params) and params[param_index] not in UNSAVEABLE:
                             param_name = params[param_index]
                             param_content = live_tracked_params[param_name]
@@ -460,6 +468,7 @@ def pygame_loop(stop_event:threading.Event, coord=False):
                 screen = pygame.display.set_mode((730, max(event.h, 300)), pygame.RESIZABLE | pygame.HWSURFACE | pygame.DOUBLEBUF)
 
             if event.type == pygame.TEXTINPUT and search_active:
+                offset = 50
                 search_text += event.text
 
         if pygame.mouse.get_pressed()[0] and not search_active:
@@ -549,9 +558,12 @@ def pygame_loop(stop_event:threading.Event, coord=False):
             search_content = search_font.render(f"|{search_text}", True, (0, 0, 0))
             screen.blit(search_content, search_box)
 
-        if coord:
-            mouse_coord = debug_font.render(f"{pygame.mouse.get_pos()}", True, (255, 0, 0), (0, 0, 0))
-            screen.blit(mouse_coord, (0, 0))
+        if debug:
+            full_string = ""
+            for x in debug:
+                full_string += f"{x}:\n - local={locals().get(x, "??")}\n - global: {globals().get(x, "??")}"
+            debug_info = debug_font.render(full_string, True, (255, 0, 0), (0, 0, 0))
+            screen.blit(debug_info, (0, 0))
 
         pygame.display.flip()
         clock.tick(60)
@@ -570,7 +582,7 @@ async def main(args: Arguments):
     pygame_thread = threading.Thread(
         target=pygame_loop,
         daemon=True,
-        args=(stop_signal, args.coord)
+        args=(stop_signal, args.var)
     )
     vr_quitting = False
 
@@ -645,6 +657,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         prog="VRCParamCrossSaver"
     )
-    parser.add_argument("-c", "--coord", action="store_true")
+    parser.add_argument("-v", "--var", action="append") # draws the value of a variable to the screen (ref by name), checks both locals and globals
     args = parser.parse_args()
     asyncio.run(main(args))
