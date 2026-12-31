@@ -314,7 +314,11 @@ def update_all_params(param_content):
         if not content["saved"]["on_avatar_swap"]:
             continue
 
-        set_param(param, content['value'])
+        value = content.get('value', None)
+        if value is None:
+            log.warning(f"Parameter '{param}' has no known value, could not send update.")
+        else:
+            set_param(param, content['value'])
 
 def is_unstable_param(p:str):
     return any([re.match(pat, p) is not None for pat in UNSTABLE_PATTERNS])
