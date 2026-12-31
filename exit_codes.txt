@@ -4,6 +4,7 @@
 4 (0100): Manual exit during SteamVR closing.
 6 (0110): Exit caused by Pygame thread death, possibly caused by SteamVR closing.
 7 (0111): Exit caused by unknown crash, possibly caused by SteamVR closing.
+8 (1000): Regular exit by closing the window at the same exact time that the app checks if the Pygame thread is still alive.
 C (1100): Manual exit during SteamVR closing.
 E (1110): Regular exit caused by SteamVR closing.
 
@@ -18,9 +19,6 @@ E (1110): Regular exit caused by SteamVR closing.
 
 5 (0101):
     Pygame thread still alive after manually closing window.
-
-8 (1000):
-    Stop signal being set despite successful regular exit.
 
 9 (1001):
     Pygame thread still alive despite manually closing window and stop signal being set.
